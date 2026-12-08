@@ -1,1 +1,580 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PyRunner — لوحة إدارة المشاريع</title>
+<style>
+:root{
+  --bg:#0d1117;            /* أسود مزرق هادئ */
+  --bg2:#10161f;
+  --card:#151d28;
+  --card-hov:#1a2432;
+  --line:#24303f;
+  --acc:#4ade80;           /* أخضر نعناعي هادئ */
+  --acc-dark:#22c55e;
+  --acc-bg:rgba(74,222,128,.08);
+  --glow:rgba(74,222,128,.15);
+  --ok:#4ade80; --warn:#eab308; --bad:#f87171;
+  --tx:#dbe4ee; --mut:#7d8ea3;
+  --radius:12px;
+}
+*{box-sizing:border-box;margin:0;font-family:'Segoe UI',Tahoma,sans-serif}
+body{background:linear-gradient(180deg,var(--bg2),var(--bg));
+color:var(--tx);padding:24px;max-width:1150px;margin:auto;min-height:100vh}
+a{text-decoration:none}
 
+/* ===== عناصر عامة ===== */
+.btn{display:inline-flex;align-items:center;gap:7px;background:transparent;
+border:1px solid var(--line);color:var(--tx);padding:8px 15px;border-radius:9px;
+cursor:pointer;font-size:13px;transition:.18s}
+.btn:hover{border-color:var(--acc);background:var(--acc-bg)}
+.btn.primary{background:var(--acc);border-color:var(--acc);color:#06281a;font-weight:600}
+.btn.primary:hover{background:var(--acc-dark);box-shadow:0 0 14px var(--glow)}
+.btn.danger{color:var(--bad);border-color:rgba(248,113,113,.3)}
+.btn.danger:hover{background:rgba(248,113,113,.1);border-color:var(--bad)}
+.btn.warn{color:var(--warn);border-color:rgba(234,179,8,.3)}
+.btn.warn:hover{background:rgba(234,179,8,.1);border-color:var(--warn)}
+.btn.lg{font-size:15px;padding:11px 24px;border-radius:10px}
+.ic{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2;
+stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+
+/* ===== الترويسة ===== */
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:26px}
+.logo{display:flex;align-items:center;gap:10px}
+.logo-mark{width:38px;height:38px;border-radius:10px;background:var(--acc-bg);
+border:1px solid rgba(74,222,128,.25);display:flex;align-items:center;
+justify-content:center;color:var(--acc)}
+.logo-mark svg{width:20px;height:20px;stroke:currentColor;fill:none;
+stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.logo h1{font-size:19px;font-weight:600}
+.logo small{display:block;color:var(--mut);font-size:11px;font-weight:400}
+
+/* ===== نظام الواجهات ===== */
+.view{display:none}.view.on{display:block}
+
+/* ===== واجهة اللوحة ===== */
+.stats{display:flex;gap:12px;margin-bottom:20px;flex-wrap:wrap}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+padding:14px 20px;display:flex;align-items:center;gap:12px;min-width:150px}
+.stat .sic{width:36px;height:36px;border-radius:9px;display:flex;
+align-items:center;justify-content:center}
+.stat .sic svg{width:17px;height:17px;stroke:currentColor;fill:none;
+stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.sic.blue{background:rgba(96,165,250,.1);color:#60a5fa}
+.sic.green{background:var(--acc-bg);color:var(--acc)}
+.sic.red{background:rgba(248,113,113,.1);color:var(--bad)}
+.stat b{font-size:20px;display:block;line-height:1.1}
+.stat span{font-size:11px;color:var(--mut)}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+padding:18px;transition:border-color .2s}
+.card:hover{border-color:#2f3f52}
+.card-head{display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.card-head h3{font-size:15px;font-weight:600;flex:1}
+.badge{font-size:11px;padding:3px 10px;border-radius:20px;font-weight:500}
+.bg-running{background:var(--acc-bg);color:var(--acc)}
+.bg-stopped{background:rgba(125,142,163,.12);color:var(--mut)}
+.bg-error{background:rgba(248,113,113,.12);color:var(--bad)}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+.st-running{background:var(--ok);box-shadow:0 0 6px var(--glow);animation:pulse 2.5s infinite}
+.st-stopped{background:#4a5568}.st-error{background:var(--bad)}
+@keyframes pulse{50%{opacity:.45}}
+.meta{color:var(--mut);font-size:12px;margin-bottom:10px}
+.hook{background:var(--bg);border:1px solid var(--line);border-radius:8px;
+padding:8px 10px;font-size:11px;direction:ltr;text-align:left;
+word-break:break-all;color:var(--mut);display:flex;align-items:center;gap:8px}
+.hook svg{width:13px;height:13px;stroke:var(--acc);fill:none;stroke-width:2;
+stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+.row{display:flex;gap:7px;flex-wrap:wrap;margin-top:14px}
+
+pre{background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:12px;
+height:175px;overflow:auto;font-size:12px;direction:ltr;text-align:left;
+margin-top:12px;white-space:pre-wrap;color:#a5d6b5;font-family:Consolas,monospace}
+.tabs{display:flex;gap:2px;margin-top:14px;border-bottom:1px solid var(--line);overflow-x:auto}
+.tab{padding:8px 13px;cursor:pointer;font-size:12.5px;color:var(--mut);
+border-bottom:2px solid transparent;white-space:nowrap;user-select:none;
+display:flex;align-items:center;gap:6px;transition:.15s}
+.tab:hover{color:var(--tx)}
+.tab.on{color:var(--acc);border-color:var(--acc)}
+.tab .ic{width:13px;height:13px}
+.pane{display:none;margin-top:12px}.pane.on{display:block}
+textarea,input,select{background:var(--bg);border:1px solid var(--line);color:var(--tx);
+padding:9px 11px;border-radius:9px;width:100%;font-size:13px;transition:border-color .15s}
+textarea:focus,input:focus,select:focus{outline:none;border-color:var(--acc-dark)}
+textarea{height:210px;font-family:Consolas,monospace;direction:ltr;text-align:left;color:#a5d6b5}
+label{font-size:12px;color:var(--mut);display:block;margin:12px 0 5px}
+.filelist{max-height:125px;overflow:auto;margin-bottom:10px;border:1px solid var(--line);
+border-radius:9px;background:var(--bg)}
+.filelist div{padding:7px 12px;cursor:pointer;font-size:12.5px;display:flex;
+align-items:center;gap:8px;border-bottom:1px solid rgba(36,48,63,.5)}
+.filelist div:last-child{border-bottom:0}
+.filelist div:hover{background:var(--card-hov)}
+.filelist div.sel{background:var(--acc-bg);color:var(--acc)}
+.filelist .ic{width:13px;height:13px}
+
+/* ===== الحالة الفارغة ===== */
+.empty{text-align:center;padding:70px 20px;color:var(--mut)}
+.empty .eicon{width:74px;height:74px;margin:0 auto 18px;border-radius:20px;
+background:var(--card);border:1px solid var(--line);display:flex;
+align-items:center;justify-content:center;color:var(--acc)}
+.empty .eicon svg{width:34px;height:34px;stroke:currentColor;fill:none;
+stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.empty p{margin-bottom:20px;font-size:14px}
+
+/* ===== واجهة الإنشاء ===== */
+.form-card{background:var(--card);border:1px solid var(--line);border-radius:16px;
+padding:30px;max-width:580px;margin:auto}
+.form-card h2{color:var(--tx);font-size:18px;display:flex;align-items:center;gap:10px}
+.form-card h2 .ic{color:var(--acc);width:20px;height:20px}
+.form-sub{color:var(--mut);font-size:12.5px;margin:4px 0 8px}
+.type-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}
+.type-opt{border:1px solid var(--line);border-radius:11px;padding:16px;cursor:pointer;
+text-align:center;transition:.18s;background:var(--bg)}
+.type-opt:hover{border-color:#2f3f52}
+.type-opt.sel{border-color:var(--acc);background:var(--acc-bg)}
+.type-opt .tic{width:40px;height:40px;margin:0 auto 8px;border-radius:10px;
+display:flex;align-items:center;justify-content:center;
+background:var(--card-hov);color:var(--mut)}
+.type-opt.sel .tic{background:var(--acc-bg);color:var(--acc)}
+.type-opt .tic svg{width:19px;height:19px;stroke:currentColor;fill:none;
+stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.type-opt .tt{font-size:13.5px;font-weight:600}
+.type-opt .td{font-size:11px;color:var(--mut);margin-top:3px}
+.hidden{display:none!important}
+.msg{margin-top:14px;font-size:13px;min-height:18px;display:flex;align-items:center;gap:7px}
+.msg.ok{color:var(--acc)}.msg.bad{color:var(--bad)}
+.divider{height:1px;background:var(--line);margin:20px 0}
+
+::-webkit-scrollbar{width:8px;height:8px}
+::-webkit-scrollbar-thumb{background:#2f3f52;border-radius:4px}
+::-webkit-scrollbar-thumb:hover{background:#3d5168}
+::-webkit-scrollbar-track{background:transparent}
+
+@media(max-width:600px){
+  body{padding:14px}
+  .grid{grid-template-columns:1fr}
+  .stats{gap:8px}.stat{min-width:calc(50% - 4px);padding:11px 14px}
+}
+</style>
+</head>
+<body>
+
+<!-- ============ رموز SVG ============ -->
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-terminal" viewBox="0 0 24 24"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></symbol>
+  <symbol id="i-package" viewBox="0 0 24 24"><path d="M16.5 9.4 7.55 4.24"/><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.29 7 12 12 20.71 7"/><line x1="12" y1="22" x2="12" y2="12"/></symbol>
+  <symbol id="i-env" viewBox="0 0 24 24"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.29 7 12 12 20.71 7"/><line x1="12" y1="22" x2="12" y2="12"/></symbol>
+  <symbol id="i-code" viewBox="0 0 24 24"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></symbol>
+</svg>
+
+<!-- ============================================================
+     واجهة 1: لوحة المشاريع
+============================================================ -->
+<div id="viewDash" class="view on">
+  <header>
+    <div class="logo">
+      <div class="logo-mark"><svg><use href="#i-terminal"/></svg></div>
+      <div><h1>PyRunner</h1><small>لوحة إدارة مشاريع بايثون</small></div>
+    </div>
+    <div style="display:flex;align-items:center;gap:10px">
+      <button class="btn primary lg" onclick="goCreate()">
+        <svg class="ic"><use href="#i-plus"/></svg> مشروع جديد</button>
+      <a href="/logout" class="btn">خروج</a>
+    </div>
+  </header>
+
+  <div class="stats" id="stats"></div>
+  <div class="grid" id="grid"></div>
+</div>
+
+<!-- ============================================================
+     واجهة 2: إنشاء مشروع
+============================================================ -->
+<div id="viewCreate" class="view">
+  <header>
+    <div class="logo">
+      <div class="logo-mark"><svg><use href="#i-plus"/></svg></div>
+      <div><h1>مشروع جديد</h1><small>إعداد وتشغيل مشروع بايثون</small></div>
+    </div>
+    <button class="btn" onclick="goDash()">
+      <svg class="ic"><use href="#i-back"/></svg> رجوع للوحة</button>
+  </header>
+
+  <div class="form-card">
+    <h2><svg class="ic"><use href="#i-layers"/></svg> إعداد المشروع</h2>
+    <div class="form-sub">املأ البيانات ثم اضغط "إنشاء المشروع"</div>
+
+    <label>اسم المشروع *</label>
+    <input id="npName" placeholder="مثال: my-telegram-bot">
+
+    <label>ملف الإدخال (نقطة البداية)</label>
+    <input id="npEntry" value="main.py">
+
+    <label>نوع المشروع *</label>
+    <div class="type-grid">
+      <div class="type-opt sel" id="type-single" onclick="pickType('single')">
+        <div class="tic"><svg><use href="#i-code"/></svg></div>
+        <div class="tt">ملف واحد</div>
+        <div class="td">أكتب الكود مباشرة بعد الإنشاء</div>
+      </div>
+      <div class="type-opt" id="type-zip" onclick="pickType('zip')">
+        <div class="tic"><svg><use href="#i-box"/></svg></div>
+        <div class="tt">مشروع مضغوط</div>
+        <div class="td">رفع ملف ZIP متعدد الملفات</div>
+      </div>
+    </div>
+
+    <div id="zipSection" class="hidden">
+      <label>ملف ZIP *</label>
+      <input type="file" id="npZip" accept=".zip">
+    </div>
+
+    <div id="codeSection">
+      <label>كود ابتدائي (اختياري)</label>
+      <textarea id="npCode" spellcheck="false" style="height:140px">print("Hello from PyRunner!")
+</textarea>
+    </div>
+
+    <div class="divider"></div>
+    <div class="row">
+      <button class="btn primary lg" onclick="createProject()">
+        <svg class="ic"><use href="#i-play"/></svg> إنشاء المشروع</button>
+      <button class="btn" onclick="goDash()">إلغاء</button>
+    </div>
+    <div class="msg" id="createMsg"></div>
+  </div>
+</div>
+
+<script>
+let projects = {}, es = {}, pickedType = 'single';
+let uiState = {};
+const $ = id => document.getElementById(id);
+const icon = n => `<svg class="ic"><use href="#i-${n}"/></svg>`;
+
+function state(pid){
+  if (!uiState[pid]) uiState[pid] = { tab:'logs', file:null };
+  return uiState[pid];
+}
+
+/* ===== التنقل ===== */
+function goCreate(){
+  $('viewDash').classList.remove('on');
+  $('viewCreate').classList.add('on');
+  $('createMsg').textContent = '';
+}
+function goDash(){
+  $('viewCreate').classList.remove('on');
+  $('viewDash').classList.add('on');
+  refresh(true);
+}
+
+/* ===== API ===== */
+async function api(path, opts = {}) {
+  const r = await fetch(path, opts);
+  if (r.status === 401) location.href = '/login';
+  return r.json();
+}
+
+/* ===== التحميل والعرض ===== */
+async function refresh(force) {
+  const list = await api('/api/projects');
+  const changed = JSON.stringify(list) !== JSON.stringify(Object.values(projects));
+  projects = {};
+  list.forEach(p => projects[p.id] = p);
+  if (force || changed || !$('grid').dataset.built) {
+    $('grid').dataset.built = '1';
+    renderStats(); renderCards();
+  } else { updateStatuses(); renderStats(); }
+}
+
+function renderStats() {
+  const all = Object.values(projects);
+  const run = all.filter(p => p.status === 'running').length;
+  const err = all.filter(p => p.status === 'error').length;
+  $('stats').innerHTML = `
+    <div class="stat"><div class="sic blue">${icon('layers')}</div>
+      <div><b>${all.length}</b><span>إجمالي المشار��ع</span></div></div>
+    <div class="stat"><div class="sic green">${icon('play')}</div>
+      <div><b>${run}</b><span>يعمل الآن</span></div></div>
+    <div class="stat"><div class="sic red">${icon('alert')}</div>
+      <div><b>${err}</b><span>أخطاء</span></div></div>`;
+}
+
+function renderCards() {
+  const grid = $('grid');
+  if (!Object.keys(projects).length) {
+    grid.innerHTML = `<div class="empty" style="grid-column:1/-1">
+      <div class="eicon"><svg><use href="#i-folder"/></svg></div>
+      <p>لا توجد مشاريع بعد — ابدأ بإنشاء مشروعك الأول</p>
+      <button class="btn primary lg" onclick="goCreate()">
+        ${icon('plus')} إنشاء أول مشروع</button></div>`;
+    return;
+  }
+  grid.innerHTML = Object.values(projects).map(p => {
+    const st = state(p.id);
+    return `
+  <div class="card" data-pid="${p.id}">
+    <div class="card-head">
+      <span class="dot st-${p.status}"></span>
+      <h3>${p.id}</h3>
+      <span class="badge bg-${p.status}">${p.status}</span>
+    </div>
+    <div class="meta">الإدخال: ${p.entry} • منفذ داخلي: ${p.port ?? '-'}</div>
+    <div class="hook">${icon('link')} ${location.origin}${p.webhook}</div>
+    <div class="row">
+      <button class="btn primary" onclick="act('${p.id}','start')">${icon('play')} تشغيل</button>
+      <button class="btn warn" onclick="act('${p.id}','stop')">${icon('stop')} إيقاف</button>
+      <button class="btn" onclick="act('${p.id}','restart')">${icon('refresh')} إعادة</button>
+      <button class="btn danger" onclick="del('${p.id}')">${icon('trash')} حذف</button>
+    </div>
+    <div class="tabs">
+      <div class="tab ${st.tab==='logs'?'on':''}" onclick="tab('${p.id}',this,'logs')">${icon('terminal')} Console</div>
+      <div class="tab ${st.tab==='files'?'on':''}" onclick="tab('${p.id}',this,'files')">${icon('folder')} الملفات</div>
+      <div class="tab ${st.tab==='pkg'?'on':''}" onclick="tab('${p.id}',this,'pkg')">${icon('package')} المكاتب</div>
+      <div class="tab ${st.tab==='env'?'on':''}" onclick="tab('${p.id}',this,'env')">${icon('env')} ENV</div>
+      <div class="tab ${st.tab==='tg'?'on':''}" onclick="tab('${p.id}',this,'tg')">${icon('send')} تليجرام</div>
+    </div>
+    <div class="pane ${st.tab==='logs'?'on':''}" data-pane="logs">
+      <pre id="log-${p.id}"></pre>
+      <div class="row"><button class="btn" onclick="clearLogs('${p.id}')">${icon('trash')} مسح السجل</button></div>
+    </div>
+    <div class="pane ${st.tab==='files'?'on':''}" data-pane="files">
+      <div class="filelist" id="fl-${p.id}"></div>
+      <textarea id="ed-${p.id}" spellcheck="false" placeholder="اختر ملفاً من الأعلى للتعديل"></textarea>
+      <div class="row">
+        <input id="nf-${p.id}" placeholder="ملف جديد: utils/helpers.py" style="flex:1;min-width:150px">
+        <button class="btn" onclick="newFile('${p.id}')">${icon('plus')} ملف</button>
+        <button class="btn primary" onclick="saveFile('${p.id}')">${icon('check')} حفظ</button>
+        <label class="btn" style="cursor:pointer">${icon('box')} رفع ZIP
+          <input type="file" accept=".zip" hidden onchange="upZip('${p.id}',this)"></label>
+      </div>
+    </div>
+    <div class="pane ${st.tab==='pkg'?'on':''}" data-pane="pkg">
+      <input id="pk-${p.id}" placeholder="python-telegram-bot httpx">
+      <div class="row">
+        <button class="btn primary" onclick="install('${p.id}')">${icon('package')} تثبيت</button>
+        <button class="btn" onclick="listPkgs('${p.id}')">${icon('clock')} عرض المثبتة</button>
+      </div>
+      <pre id="pkl-${p.id}"></pre>
+    </div>
+    <div class="pane ${st.tab==='env'?'on':''}" data-pane="env">
+      <textarea id="env-${p.id}" spellcheck="false" placeholder="BOT_TOKEN=123456:ABC..."></textarea>
+      <div class="row"><button class="btn primary" onclick="saveEnv('${p.id}')">${icon('check')} حفظ ENV</button></div>
+    </div>
+    <div class="pane ${st.tab==='tg'?'on':''}" data-pane="tg">
+      <label>توكن البوت</label><input id="bt-${p.id}" placeholder="123456:ABC...">
+      <label>رابط الموقع</label><input id="bu-${p.id}" value="${location.origin}">
+      <div class="row"><button class="btn primary" onclick="setHook('${p.id}')">${icon('send')} تسجيل Webhook تلقائياً</button></div>
+      <div class="meta" style="margin-top:10px">في كود البوت اجعل المسار
+        <b style="color:var(--acc)">/webhook/${p.id}</b> يستمع على PORT من متغيرات البيئة.</div>
+    </div>
+  </div>`;
+  }).join('');
+
+  Object.keys(projects).forEach(pid => {
+    loadFiles(pid); loadEnv(pid); watchLogs(pid);
+    const f = state(pid).file;
+    if (f) openFile(pid, f, true);
+  });
+}
+
+function updateStatuses() {
+  document.querySelectorAll('.card').forEach(card => {
+    const p = projects[card.dataset.pid];
+    if (!p) return;
+    card.querySelector('.dot').className = 'dot st-' + p.status;
+    const badge = card.querySelector('.badge');
+    badge.className = 'badge bg-' + p.status;
+    badge.textContent = p.status;
+  });
+}
+
+/* ===== عمليات المشاريع ===== */
+async function act(pid, action) {
+  const p = await api(`/api/projects/${pid}/${action}`, {method:'POST'});
+  projects[pid] = p; updateStatuses(); renderStats();
+}
+async function del(pid) {
+  if (!confirm('حذف المشروع نهائياً؟')) return;
+  await api(`/api/projects/${pid}`, {method:'DELETE'});
+  delete uiState[pid]; refresh(true);
+}
+
+/* ===== السجلات ===== */
+function watchLogs(pid) {
+  if (es[pid]) es[pid].close();
+  es[pid] = new EventSource(`/api/projects/${pid}/logs`);
+  es[pid].onmessage = e => {
+    const d = JSON.parse(e.data), pre = $('log-' + pid);
+    if (!pre) return;
+    if (!pre.dataset.seen) { pre.textContent = ''; pre.dataset.seen = '1'; }
+    pre.textContent += d.t + '\n';
+    pre.scrollTop = pre.scrollHeight;
+  };
+}
+async function clearLogs(pid) {
+  await api(`/api/projects/${pid}/logs`, {method:'DELETE'});
+  const pre = $('log-'+pid);
+  if (pre) { pre.textContent = ''; pre.dataset.seen = '1'; }
+}
+
+/* ===== التبويبات ===== */
+function tab(pid, el, pane) {
+  const card = el.closest('.card');
+  card.querySelectorAll('.tab').forEach(t => t.classList.remove('on'));
+  card.querySelectorAll('.pane').forEach(p => p.classList.remove('on'));
+  el.classList.add('on');
+  card.querySelector(`[data-pane="${pane}"]`).classList.add('on');
+  state(pid).tab = pane;
+}
+
+/* ===== الملفات ===== */
+async function loadFiles(pid) {
+  const files = await api(`/api/projects/${pid}/files`);
+  const fl = $('fl-'+pid); if (!fl) return;
+  fl.innerHTML = files.filter(f=>!f.is_dir).map(f =>
+    `<div data-path="${f.path}" onclick="openFile('${pid}','${f.path.replace(/'/g,"\\'")}')">${icon('file')} ${f.path}</div>`).join('')
+    || '<div style="color:var(--mut);cursor:default">لا ملفات بعد</div>';
+  const sel = state(pid).file;
+  if (sel) fl.querySelectorAll('[data-path]').forEach(d => {
+    if (d.dataset.path === sel) d.classList.add('sel');
+  });
+}
+async function openFile(pid, path) {
+  const d = await api(`/api/projects/${pid}/file?path=${encodeURIComponent(path)}`);
+  const ed = $('ed-'+pid); if (!ed) return;
+  ed.value = d.content; ed.dataset.path = path;
+  state(pid).file = path;
+  const fl = $('fl-'+pid);
+  if (fl) fl.querySelectorAll('[data-path]').forEach(x =>
+    x.classList.toggle('sel', x.dataset.path === path));
+}
+async function saveFile(pid) {
+  const ed = $('ed-'+pid);
+  if (!ed.dataset.path) return alert('اختر ملفاً أولاً');
+  const fd = new FormData();
+  fd.append('path', ed.dataset.path); fd.append('content', ed.value);
+  await api(`/api/projects/${pid}/file`, {method:'POST', body:fd});
+  toast('تم الحفظ ✅');
+}
+async function newFile(pid) {
+  const path = $('nf-'+pid).value.trim(); if (!path) return;
+  const fd = new FormData(); fd.append('path', path);
+  await api(`/api/projects/${pid}/newfile`, {method:'POST', body:fd});
+  $('nf-'+pid).value = ''; loadFiles(pid);
+}
+async function upZip(pid, input) {
+  const fd = new FormData(); fd.append('file', input.files[0]);
+  await api(`/api/projects/${pid}/upload`, {method:'POST', body:fd});
+  loadFiles(pid); toast('تم رفع واستخراج الملفات ✅');
+}
+
+/* ===== ENV ===== */
+async function loadEnv(pid) {
+  const env = await api(`/api/projects/${pid}/env`);
+  const ta = $('env-'+pid); if (!ta) return;
+  ta.value = Object.entries(env).map(([k,v])=>`${k}=${v}`).join('\n');
+}
+async function saveEnv(pid) {
+  const fd = new FormData(); fd.append('content', $('env-'+pid).value);
+  await api(`/api/projects/${pid}/env`, {method:'POST', body:fd});
+  toast('تم الحفظ — أعد تشغيل المشروع لتطبيق المتغيرات');
+}
+
+/* ===== المكاتب ===== */
+async function install(pid) {
+  const pkgs = $('pk-'+pid).value.trim(); if (!pkgs) return;
+  const fd = new FormData(); fd.append('pkgs', pkgs);
+  $('pkl-'+pid).textContent = '⏳ جارٍ التثبيت...';
+  const r = await api(`/api/projects/${pid}/install`, {method:'POST', body:fd});
+  $('pkl-'+pid).textContent =
+    r.ok ? '✅ تم التثبيت وحفظه في requirements.txt'
+         : '❌ فشل التثبيت — راجع Console';
+}
+async function listPkgs(pid) {
+  const pkgs = await api(`/api/projects/${pid}/packages`);
+  $('pkl-'+pid).textContent = pkgs.join('\n') || '(لا مكاتب مثبتة)';
+}
+
+/* ===== تليجرام ===== */
+async function setHook(pid) {
+  const fd = new FormData();
+  fd.append('bot_token', $('bt-'+pid).value.trim());
+  fd.append('base_url', $('bu-'+pid).value.trim());
+  const r = await api(`/api/projects/${pid}/set-webhook`, {method:'POST', body:fd});
+  toast(r.description || (r.ok ? 'تم التسجيل ✅' : 'فشل ❌'));
+}
+
+/* ===== إشعار سريع بدل alert ===== */
+function toast(text) {
+  let t = document.createElement('div');
+  t.textContent = text;
+  t.style.cssText = 'position:fixed;bottom:24px;left:50%;transform:translateX(-50%);'+
+    'background:#1a2432;border:1px solid var(--acc);color:var(--tx);padding:11px 22px;'+
+    'border-radius:10px;font-size:13px;z-index:99;box-shadow:0 4px 20px rgba(0,0,0,.5)';
+  document.body.appendChild(t);
+  setTimeout(()=>t.remove(), 2600);
+}
+
+/* ===== واجهة الإنشاء ===== */
+function pickType(t) {
+  pickedType = t;
+  $('type-single').classList.toggle('sel', t === 'single');
+  $('type-zip').classList.toggle('sel', t === 'zip');
+  $('zipSection').classList.toggle('hidden', t !== 'zip');
+  $('codeSection').classList.toggle('hidden', t === 'zip');
+}
+
+async function createProject() {
+  const msg = $('createMsg');
+  const name = $('npName').value.trim();
+  if (!name) { msg.className = 'msg bad'; msg.textContent = '⚠️ أدخل اسم المشروع'; return; }
+  if (pickedType === 'zip' && !$('npZip').files[0]) {
+    msg.className = 'msg bad'; msg.textContent = '⚠️ اختر ملف ZIP'; return;
+  }
+  msg.className = 'msg'; msg.innerHTML = `${icon('clock')} جارٍ الإنشاء...`;
+
+  const fd = new FormData();
+  fd.append('name', name);
+  fd.append('entry', $('npEntry').value.trim() || 'main.py');
+  const p = await api('/api/projects', {method:'POST', body:fd});
+
+  if (pickedType === 'zip') {
+    const zd = new FormData(); zd.append('file', $('npZip').files[0]);
+    await api(`/api/projects/${p.id}/upload`, {method:'POST', body:zd});
+  } else {
+    const cd = new FormData();
+    cd.append('path', p.entry); cd.append('content', $('npCode').value);
+    await api(`/api/projects/${p.id}/file`, {method:'POST', body:cd});
+  }
+
+  msg.className = 'msg ok'; msg.innerHTML = `${icon('check')} تم إنشاء المشروع بنجاح`;
+  setTimeout(() => {
+    $('npName').value = ''; $('npZip').value = '';
+    $('npCode').value = 'print("Hello from PyRunner!")\n';
+    goDash();
+  }, 700);
+}
+
+refresh();
+setInterval(refresh, 10000);
+</script>
+</body>
+                                                                                                                   </html>
