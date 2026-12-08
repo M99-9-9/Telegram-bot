@@ -17,11 +17,9 @@ TEMPLATES = Path(__file__).parent / "templates"
 COOKIE_NAME = "session"
 
 # ==================== المصادقة ====================
-
 def require_auth(session: str | None = Cookie(default = None)):
 if not verify_token(session):
 raise HTTPException(status_code = 401, detail = "unauthorized")
-
 
 @app.get("/login", response_class = HTMLResponse)
 async def login_page():
