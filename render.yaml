@@ -5,12 +5,8 @@ services:
     plan: free
     envVars:
       - key: ADMIN_PASSWORD
-        sync: false        # أدخلها يدوياً في لوحة Render
+        sync: false
       - key: SESSION_SECRET
         generateValue: true
       - key: DATA_DIR
         value: /app/data
-    disk:
-      name: pyrunner-data
-      mountPath: /app/data
-      sizeGB: 1
