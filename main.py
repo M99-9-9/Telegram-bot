@@ -65,7 +65,7 @@ button {{
 
 @app.post("/login")
 async def login_post(password: str = Form(...)):
-if not ADMIN_PASSWORD:
+    if not ADMIN_PASSWORD:
 raise HTTPException(500, "لم يتم ضبط ADMIN_PASSWORD في متغيرات البيئة")
 if not secrets.compare_digest(password, ADMIN_PASSWORD):
 return RedirectResponse("/login?err=1", status_code = 303)
