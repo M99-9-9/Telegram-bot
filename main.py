@@ -23,7 +23,7 @@ def require_auth(session: str | None = Cookie(default = None)):
 
 @app.get("/login", response_class = HTMLResponse)
 async def login_page():
-return f"""<!DOCTYPE html>
+    return f"""<!DOCTYPE html>
 <html lang="ar" dir="rtl"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>تسجيل الدخول — PyRunner</title>
