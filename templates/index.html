@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+here<!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8">
@@ -171,7 +171,7 @@ stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
   <symbol id="i-trash" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
   <symbol id="i-folder" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></symbol>
   <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></symbol>
-  <symbol id="i-package" viewBox="0 0 24 24"><path d="M16.5 9.4 7.55 4.24"/><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.29 7 12 12 20.71 7"/><line x1="12" y1="22" x2="12" y2="12"/></symbol>
+  <symbol id="i-package" viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.29 7 12 12 20.71 7"/><line x1="12" y1="22" x2="12" y2="12"/></symbol>
   <symbol id="i-env" viewBox="0 0 24 24"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></symbol>
   <symbol id="i-send" viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></symbol>
   <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></symbol>
@@ -273,7 +273,7 @@ function state(pid){
   return uiState[pid];
 }
 
-/* ===== التنقل ===== */
+/* ===== التنقل بين الواجهتين ===== */
 function goCreate(){
   $('viewDash').classList.remove('on');
   $('viewCreate').classList.add('on');
@@ -310,7 +310,7 @@ function renderStats() {
   const err = all.filter(p => p.status === 'error').length;
   $('stats').innerHTML = `
     <div class="stat"><div class="sic blue">${icon('layers')}</div>
-      <div><b>${all.length}</b><span>إجمالي المشار��ع</span></div></div>
+      <div><b>${all.length}</b><span>إجمالي المشاريع</span></div></div>
     <div class="stat"><div class="sic green">${icon('play')}</div>
       <div><b>${run}</b><span>يعمل الآن</span></div></div>
     <div class="stat"><div class="sic red">${icon('alert')}</div>
@@ -435,7 +435,7 @@ async function clearLogs(pid) {
   if (pre) { pre.textContent = ''; pre.dataset.seen = '1'; }
 }
 
-/* ===== التبويبات ===== */
+/* ===== التبويبات (تحفظ الحالة ولا تعود للـ Console) ===== */
 function tab(pid, el, pane) {
   const card = el.closest('.card');
   card.querySelectorAll('.tab').forEach(t => t.classList.remove('on'));
@@ -468,7 +468,7 @@ async function openFile(pid, path) {
 }
 async function saveFile(pid) {
   const ed = $('ed-'+pid);
-  if (!ed.dataset.path) return alert('اختر ملفاً أولاً');
+  if (!ed.dataset.path) return toast('⚠️ اختر ملفاً أولاً');
   const fd = new FormData();
   fd.append('path', ed.dataset.path); fd.append('content', ed.value);
   await api(`/api/projects/${pid}/file`, {method:'POST', body:fd});
@@ -533,7 +533,7 @@ function toast(text) {
   setTimeout(()=>t.remove(), 2600);
 }
 
-/* ===== واجهة الإنشاء ===== */
+/* ===== واجهة الإنشاء: اختيار النوع ===== */
 function pickType(t) {
   pickedType = t;
   $('type-single').classList.toggle('sel', t === 'single');
@@ -542,6 +542,7 @@ function pickType(t) {
   $('codeSection').classList.toggle('hidden', t === 'zip');
 }
 
+/* ===== إنشاء المشروع ===== */
 async function createProject() {
   const msg = $('createMsg');
   const name = $('npName').value.trim();
@@ -577,4 +578,4 @@ refresh();
 setInterval(refresh, 10000);
 </script>
 </body>
-                                                                                                                   </html>
+</html>
