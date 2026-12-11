@@ -9,7 +9,7 @@ from fastapi.responses import (
 )
 
 from auth import ADMIN_PASSWORD, create_token, verify_token
-from manager import MANAGER, Project
+from manager import MANAGER, Project, _is_syncable_file
 
 app = FastAPI(title="PyRunner")
 
@@ -116,9 +116,11 @@ async def api_create(
     pr = MANAGER.create(clean_name, clean_entry)
     entry_file = pr.dir / pr.entry
     entry_file.parent.mkdir(parents=True, exist_ok=True)
-    entry_file.write_text(
-        '# مشروعك الأول\nprint("Hello from PyRunner!")\n', encoding="utf-8"
-    )
+    default_code = '# مشروعك الأول\nprint("Hello from PyRunner!")\n'
+    entry_file.write_text(default_code, encoding="utf-8")
+    rel_entry = entry_file.relative_to(pr.dir).as_posix()
+    if _is_syncable_file(rel_entry, entry_file):
+        pr.sync_file_to_db(rel_entry, default_code)
     return pr.info()
 
 
@@ -184,19 +186,27 @@ async def file_write(
     content: str = Form(...),
     _: None = Depends(require_auth),
 ):
-    f = safe_path(MANAGER.get(pid), path)
+    pr = MANAGER.get(pid)
+    f = safe_path(pr, path)
     f.parent.mkdir(parents=True, exist_ok=True)
     f.write_text(content, encoding="utf-8")
+    rel = f.relative_to(pr.dir).as_posix()
+    if _is_syncable_file(rel, f):
+        pr.sync_file_to_db(rel, content)
     return {"ok": True}
 
 
 @app.post("/api/projects/{pid}/newfile")
 async def file_new(pid: str, path: str = Form(...), _: None = Depends(require_auth)):
-    f = safe_path(MANAGER.get(pid), path)
+    pr = MANAGER.get(pid)
+    f = safe_path(pr, path)
     if f.exists():
         raise HTTPException(400, "الملف موجود مسبقاً")
     f.parent.mkdir(parents=True, exist_ok=True)
     f.touch()
+    rel = f.relative_to(pr.dir).as_posix()
+    if _is_syncable_file(rel, f):
+        pr.sync_file_to_db(rel, "")
     return {"ok": True}
 
 
@@ -222,6 +232,7 @@ async def upload_zip(
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.write_bytes(zf.read(m))
         count += 1
+    pr.sync_all_files_to_db()
     return {"ok": True, "extracted": count}
 
 
@@ -234,7 +245,9 @@ async def env_get(pid: str, _: None = Depends(require_auth)):
 
 @app.post("/api/projects/{pid}/env")
 async def env_set(pid: str, content: str = Form(...), _: None = Depends(require_auth)):
-    MANAGER.get(pid).env_file.write_text(content, encoding="utf-8")
+    pr = MANAGER.get(pid)
+    pr.env_file.write_text(content, encoding="utf-8")
+    pr.sync_file_to_db(".env", content)
     return {"ok": True}
 
 
@@ -265,7 +278,9 @@ async def packages_install(
     req = pr.dir / "requirements.txt"
     existing = req.read_text().split() if req.exists() else []
     merged = sorted(set(existing) | {p.strip() for p in pkgs.split()})
-    req.write_text("\n".join(merged) + "\n", encoding="utf-8")
+    req_text = "\n".join(merged) + "\n"
+    req.write_text(req_text, encoding="utf-8")
+    pr.sync_file_to_db("requirements.txt", req_text)
     return {"ok": ok, "requirements": merged}
 
 
