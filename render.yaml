@@ -10,3 +10,5 @@ services:
         generateValue: true
       - key: DATA_DIR
         value: /app/data
+      - key: DATABASE_URL
+        sync: false
