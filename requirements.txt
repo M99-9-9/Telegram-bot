@@ -5,5 +5,11 @@ python-multipart>=0.0.9
 aiogram>=3.0.0
 aiohttp
 phonenumbers
+fastapi
+uvicorn[standard]
+python-multipart
+httpx
+psycopg[binary]
+
 
 
