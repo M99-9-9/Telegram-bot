@@ -16,6 +16,12 @@ app = FastAPI(title="PyRunner")
 TEMPLATES = Path(__file__).parent / "templates"
 COOKIE_NAME = "session"
 
+
+@app.on_event("startup")
+async def on_startup():
+    MANAGER.resume_autostart()
+
+
 # ==================== المصادقة ====================
 def require_auth(session: str | None = Cookie(default=None)):
     if not verify_token(session):
@@ -105,8 +111,12 @@ async def api_create(
     entry: str = Form("main.py"),
     _: None = Depends(require_auth),
 ):
-    pr = MANAGER.create(name.strip() or "project", entry.strip() or "main.py")
-    (pr.dir / pr.entry).write_text(
+    clean_name = name.strip() or "project"
+    clean_entry = entry.strip() or "main.py"
+    pr = MANAGER.create(clean_name, clean_entry)
+    entry_file = pr.dir / pr.entry
+    entry_file.parent.mkdir(parents=True, exist_ok=True)
+    entry_file.write_text(
         '# مشروعك الأول\nprint("Hello from PyRunner!")\n', encoding="utf-8"
     )
     return pr.info()
@@ -314,8 +324,7 @@ async def telegram_webhook(pid: str, request: Request, rest: str = ""):
     pr = MANAGER.projects.get(pid)
     if not pr or pr.status != "running" or not pr.port:
         return JSONResponse({"ok": False, "error": "project not running"}, status_code=503)
-    sub = request.url.path.removeprefix(f"/webhook/{pid}")
-    url = f"http://127.0.0.1:{pr.port}{sub}"
+    url = f"http://127.0.0.1:{pr.port}{request.url.path}"
     try:
         async with httpx.AsyncClient(timeout=20) as client:
             r = await client.request(
