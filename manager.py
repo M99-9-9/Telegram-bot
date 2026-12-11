@@ -10,16 +10,19 @@ IS_WIN = os.name == "nt"
 
 
 class Project:
-    def __init__(self, pid: str):
+    def __init__(self, pid: str, name: str | None = None, entry: str = "main.py", auto_start: bool = False):
         self.pid = pid
         self.dir = PROJECTS_DIR / pid
         self.proc = None
         self.status = "stopped"   # stopped | running | error
         self.exit_code = None
         self.port = None
-        self.entry = "main.py"
+        self.name = name or pid
+        self.entry = entry
+        self.auto_start = bool(auto_start)
         self.logs = collections.deque(maxlen=2000)
         self.lock = threading.RLock()
+        self._load_meta()
 
     # ---------- المسارات ----------
     @property
@@ -31,6 +34,35 @@ class Project:
     @property
     def env_file(self) -> Path:
         return self.dir / ".env"
+
+    @property
+    def meta_file(self) -> Path:
+        return self.dir / "meta.json"
+
+    # ---------- بيانات المشروع الوصفية ----------
+    def _load_meta(self):
+        if self.meta_file.exists():
+            try:
+                data = json.loads(self.meta_file.read_text(encoding="utf-8"))
+                if isinstance(data, dict):
+                    self.name = data.get("name") or self.name
+                    self.entry = data.get("entry") or self.entry
+                    self.auto_start = bool(data.get("auto_start", self.auto_start))
+            except Exception:
+                pass
+
+    def save_meta(self):
+        with self.lock:
+            self.dir.mkdir(parents=True, exist_ok=True)
+            payload = {
+                "id": self.pid,
+                "name": self.name,
+                "entry": self.entry,
+                "auto_start": self.auto_start,
+            }
+            tmp_file = self.meta_file.with_suffix(".json.tmp")
+            tmp_file.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+            tmp_file.replace(self.meta_file)
 
     # ---------- متغيرات البيئة ----------
     def load_env(self) -> dict:
@@ -65,11 +97,15 @@ class Project:
             stream.close()
 
     def _watch(self):
-        code = self.proc.wait()
+        proc_ref = self.proc
+        if proc_ref is None:
+            return
+        code = proc_ref.wait()
         with self.lock:
-            if self.proc is not None:
+            if self.proc is proc_ref:
                 self.status = "error" if code not in (0, None) else "stopped"
                 self.exit_code = code
+                self.proc = None
                 self.log(f"[ process exited with code {code} ]")
 
     # ---------- دورة الحياة ----------
@@ -81,7 +117,7 @@ class Project:
                 capture_output=True, text=True, timeout=300,
             )
 
-    def start(self, port: int):
+    def start(self, port: int, persist_auto_start: bool = True):
         with self.lock:
             if self.proc and self.proc.poll() is None:
                 return
@@ -91,6 +127,9 @@ class Project:
                 self.status = "error"
                 self.log(f"[ entry file not found: {self.entry} ]")
                 return
+            if persist_auto_start:
+                self.auto_start = True
+                self.save_meta()
             self.port = port
             self.exit_code = None
             self.status = "running"
@@ -104,8 +143,11 @@ class Project:
             threading.Thread(target=self._watch, daemon=True).start()
             self.log(f"[ started on internal port {port} ]")
 
-    def stop(self):
+    def stop(self, persist_auto_start: bool = True):
         with self.lock:
+            if persist_auto_start:
+                self.auto_start = False
+                self.save_meta()
             if self.proc and self.proc.poll() is None:
                 self.proc.terminate()
                 try:
@@ -116,18 +158,20 @@ class Project:
             self.proc = None
 
     def restart(self, port: int):
-        self.stop()
-        self.start(port)
+        self.stop(persist_auto_start=False)
+        self.start(port, persist_auto_start=True)
 
     def delete(self):
-        self.stop()
+        self.stop(persist_auto_start=False)
         shutil.rmtree(self.dir, ignore_errors=True)
 
     def info(self) -> dict:
         running = self.proc is not None and self.proc.poll() is None
         return {
             "id": self.pid,
+            "name": self.name,
             "entry": self.entry,
+            "auto_start": self.auto_start,
             "status": "running" if running else self.status,
             "exit_code": self.exit_code,
             "port": self.port,
@@ -146,6 +190,13 @@ class Manager:
             if d.is_dir():
                 self.projects[d.name] = Project(d.name)
 
+    def resume_autostart(self):
+        """إعادة تشغيل المشاريع التي كانت مضبوطة على auto_start."""
+        for pr in self.projects.values():
+            if pr.auto_start:
+                pr.log("[ auto-starting project after manager startup ... ]")
+                pr.start(self.alloc_port(), persist_auto_start=False)
+
     def alloc_port(self) -> int:
         used = {p.port for p in self.projects.values() if p.port}
         port = 9001
@@ -155,9 +206,9 @@ class Manager:
 
     def create(self, name: str, entry: str = "main.py") -> Project:
         pid = secrets.token_hex(4)
-        pr = Project(pid)
+        pr = Project(pid, name=name, entry=entry, auto_start=False)
         pr.dir.mkdir(parents=True, exist_ok=True)
-        pr.entry = entry
+        pr.save_meta()
         self.projects[pid] = pr
         return pr
 
